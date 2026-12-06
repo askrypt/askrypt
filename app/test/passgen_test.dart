@@ -48,4 +48,31 @@ void main() {
     );
     expect(generatePassword(c), matches(RegExp(r'^[0-9]+$')));
   });
+
+  test('every selected class appears at least once', () {
+    const sets = [
+      'abcdefghijklmnopqrstuvwxyz',
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      '0123456789',
+      r'!@#$%^&*()_+-=[]{}|;:,.<>?',
+    ];
+    for (var mask = 1; mask < 16; mask++) {
+      final c = PasswordGenConfig(
+        length: PasswordGenConfig.minLength,
+        useLowercase: mask & 1 != 0,
+        useUppercase: mask & 2 != 0,
+        useNumbers: mask & 4 != 0,
+        useSymbols: mask & 8 != 0,
+      );
+      for (var i = 0; i < 500; i++) {
+        final password = generatePassword(c);
+        expect(password.length, c.length);
+        for (var bit = 0; bit < sets.length; bit++) {
+          final on = mask & (1 << bit) != 0;
+          final present = password.split('').any(sets[bit].contains);
+          expect(present, on, reason: 'mask $mask, set $bit: $password');
+        }
+      }
+    }
+  });
 }

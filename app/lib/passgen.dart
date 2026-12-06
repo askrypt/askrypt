@@ -36,14 +36,14 @@ class PasswordGenConfig {
   bool get hasValidOptions =>
       useUppercase || useLowercase || useNumbers || useSymbols;
 
-  String get _charset {
-    final buf = StringBuffer();
-    if (useLowercase) buf.write(_lowercase);
-    if (useUppercase) buf.write(_uppercase);
-    if (useNumbers) buf.write(_numbers);
-    if (useSymbols) buf.write(_symbols);
-    return buf.toString();
-  }
+  /// The selected sets, in a fixed order (lowercase, uppercase, numbers,
+  /// symbols).
+  List<String> get _selectedSets => [
+        if (useLowercase) _lowercase,
+        if (useUppercase) _uppercase,
+        if (useNumbers) _numbers,
+        if (useSymbols) _symbols,
+      ];
 }
 
 /// Thrown when no character class is enabled.
@@ -54,15 +54,24 @@ class PasswordGenException implements Exception {
   String toString() => 'PasswordGenException: $message';
 }
 
+/// A password of `config.length` characters holding at least one character
+/// of every selected set (when the length allows it — it always does within
+/// the `minLength` clamp). One character is drawn from each set, the rest
+/// uniformly from their union, then the whole is shuffled so the guaranteed
+/// characters sit at random positions.
 String generatePassword(PasswordGenConfig config, {Random? rng}) {
   if (!config.hasValidOptions) {
     throw PasswordGenException('At least one character type must be selected');
   }
-  final charset = config._charset;
+  final sets = config._selectedSets;
+  final charset = sets.join();
   final r = rng ?? Random.secure();
-  final buf = StringBuffer();
-  for (var i = 0; i < config.length; i++) {
-    buf.write(charset[r.nextInt(charset.length)]);
+  final chars = <String>[
+    for (final set in sets.take(config.length)) set[r.nextInt(set.length)],
+  ];
+  while (chars.length < config.length) {
+    chars.add(charset[r.nextInt(charset.length)]);
   }
-  return buf.toString();
+  chars.shuffle(r);
+  return chars.join();
 }
