@@ -64,8 +64,22 @@ export function charsetFor(config) {
   return [...charset];
 }
 
-/** `generate_password`: a password of `config.length` characters drawn
- *  uniformly from the selected sets.
+/** The selected sets, in `charsetFor`'s order, each as an array of
+ *  characters. */
+function selectedSets(config) {
+  const sets = [];
+  if (config.useLowercase) sets.push([...CHARSETS.lowercase]);
+  if (config.useUppercase) sets.push([...CHARSETS.uppercase]);
+  if (config.useNumbers) sets.push([...CHARSETS.numbers]);
+  if (config.useSymbols) sets.push([...CHARSETS.symbols]);
+  return sets;
+}
+
+/** `generate_password`: a password of `config.length` characters holding at
+ *  least one character of every selected set. One character is drawn from
+ *  each set, the rest uniformly from their union, then the whole is shuffled
+ *  (Fisher–Yates over `randomIndex`) so the guaranteed characters sit at
+ *  random positions. The clamp's minimum (8) always leaves room for all four.
  *
  *  Throws a `VaultError` carrying core's own sentence when nothing is
  *  selected, rather than returning an empty string — the caller has to say so
@@ -81,11 +95,17 @@ export function generatePassword(config) {
   }
 
   const length = clampLength(config.length);
-  let password = "";
-  for (let i = 0; i < length; i += 1) {
-    password += charset[randomIndex(charset.length)];
+  const chars = selectedSets(config)
+    .slice(0, length)
+    .map((set) => set[randomIndex(set.length)]);
+  while (chars.length < length) {
+    chars.push(charset[randomIndex(charset.length)]);
   }
-  return password;
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = randomIndex(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
 }
 
 /** A uniform index into `0..bound`.

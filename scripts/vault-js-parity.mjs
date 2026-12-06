@@ -463,6 +463,29 @@ await group("the password generator follows core/src/passgen.rs", () => {
     );
   }
 
+  // Every selected set appears at least once, for every combination of sets,
+  // even at the minimum length.
+  const sets = Object.values(passgen.CHARSETS); // lowercase, uppercase, numbers, symbols
+  let everySetPresent = true;
+  for (let mask = 1; mask < 16; mask += 1) {
+    const some = {
+      length: passgen.MIN_LENGTH,
+      useLowercase: (mask & 1) !== 0,
+      useUppercase: (mask & 2) !== 0,
+      useNumbers: (mask & 4) !== 0,
+      useSymbols: (mask & 8) !== 0,
+    };
+    for (let i = 0; i < 500; i += 1) {
+      const password = passgen.generatePassword(some);
+      if (password.length !== passgen.MIN_LENGTH) everySetPresent = false;
+      sets.forEach((chars, bit) => {
+        const present = [...password].some((c) => chars.includes(c));
+        if (present !== ((mask & (1 << bit)) !== 0)) everySetPresent = false;
+      });
+    }
+  }
+  check("every selected set appears at least once", everySetPresent, true);
+
   let refused = false;
   try {
     passgen.generatePassword({
